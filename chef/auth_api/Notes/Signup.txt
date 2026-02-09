@@ -1,0 +1,22 @@
+{
+    "email": "ahmed.khan@example.com",
+    "username": "ahmedkhan123",
+    "full_name": "Ahmed Khan",
+    "password": "StrongPass@123",
+    "password2": "StrongPass@123",
+    "city": "Multan"
+}
+
+{
+    "email": "ahmed.khan@example.com",
+    "username": "ahmedkhan123",
+    "full_name": "Ahmed Khan",
+    "password": "StrongPass@123",
+    "password2": "StrongPass@123",
+    "city": "Multan",
+    "phone_number": "03123456789",
+    "diet_type": "keto",
+    "age": 28,
+    "weight_kg": 75.5,
+    "height_cm": 175.0
+}

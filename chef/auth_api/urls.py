@@ -1,9 +1,9 @@
-# auth_api/urls.py
+# auth_api/urls.py (updated)
 from django.urls import path
 from .views import (
     SignUpView, SignInView, VerifyEmailView, LogoutView,
-    PasswordResetRequestView, PasswordResetView , LogoutAllView , ActiveDevicesListView , LogoutSpecificDeviceView
-
+    PasswordResetRequestView, PasswordResetView , LogoutAllView , ActiveDevicesListView , LogoutSpecificDeviceView,
+    ProfileView, VerifyNewEmailView, GoogleLoginView , ProfileCompletionView
 )
 
 urlpatterns = [
@@ -16,4 +16,8 @@ urlpatterns = [
     path("password-reset-confirm/<uidb64>/<token>/", PasswordResetView.as_view(), name="password-reset-confirm"),
     path("devices/", ActiveDevicesListView.as_view(), name="active-devices"),
     path("devices/<int:pk>/", LogoutSpecificDeviceView.as_view(), name="logout-device"),
+    path("profile/", ProfileView.as_view(), name="profile"),
+    path("verify-new-email/<uidb64>/<token>/", VerifyNewEmailView.as_view(), name="verify-new-email"),
+    path("google/login/", GoogleLoginView.as_view(), name="google-login"),
+    path("profile/completion/", ProfileCompletionView.as_view(), name="profile-completion"),
 ]

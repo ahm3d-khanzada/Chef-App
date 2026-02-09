@@ -1,3 +1,4 @@
+# auth_api/views.py (updated)
 from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -13,15 +14,17 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.core.mail import EmailMultiAlternatives
 
-from .serializers import SignUpSerializer, CustomTokenObtainPairSerializer, PasswordResetRequestSerializer, PasswordResetSerializer , UserDeviceSerializer
+from .serializers import SignUpSerializer, CustomTokenObtainPairSerializer, PasswordResetRequestSerializer, PasswordResetSerializer , UserDeviceSerializer, ProfileSerializer, ProfileUpdateSerializer, GoogleLoginSerializer , ProfileCompletionSerializer
 from .models import User ,UserDevice
-from .utils import EmailThread
+from .utils import EmailThread, blacklist_device_tokens
 from django.contrib.auth.signals import user_logged_in
+import os
+import requests
+import urllib.request
+from django.core.files.base import ContentFile
+import random
 
 class SignUpView(generics.CreateAPIView):
-    """
-    Register a new user and send email verification link
-    """
     serializer_class = SignUpSerializer
     permission_classes = [AllowAny]
 
@@ -39,30 +42,21 @@ class SignUpView(generics.CreateAPIView):
             status=status.HTTP_201_CREATED,
         )
 
-
-
 class SignInView(TokenObtainPairView):
     serializer_class = CustomTokenObtainPairSerializer
     permission_classes = [AllowAny]
 
     def post(self, request, *args, **kwargs):
         response = super().post(request, *args, **kwargs)
-        if response.status_code == 200:  # Successful login
-            # Get user (from serializer or request)
+        if response.status_code == 200:
             serializer = self.get_serializer(data=request.data)
-            serializer.is_valid(raise_exception=True)  # Already done in super, but safe
-            user = serializer.user  # From CustomTokenObtainPairSerializer
-            
-            # Send the user_logged_in signal
+            serializer.is_valid(raise_exception=True)
+            user = serializer.user
             user_logged_in.send(sender=self.__class__, request=request, user=user)
 
         return response
 
-
 class VerifyEmailView(APIView):
-    """
-    Verify email using uidb64 + token from email link
-    """
     permission_classes = [AllowAny]
 
     def get(self, request, uidb64, token, *args, **kwargs):
@@ -95,14 +89,7 @@ class VerifyEmailView(APIView):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-
-# ────────────────────────────────────────────────
-# Logout (blacklist refresh token)
-# ────────────────────────────────────────────────
 class LogoutView(APIView):
-    """
-    Blacklist the refresh token → logs user out from this device
-    """
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
@@ -129,10 +116,7 @@ class LogoutView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-
-# Logout from all devices (stronger logout)
 class LogoutAllView(APIView):
-
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
@@ -153,11 +137,7 @@ class LogoutAllView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-
 class PasswordResetRequestView(APIView):
-    """
-    Request password reset: send email with reset link if user exists
-    """
     permission_classes = [AllowAny]
     serializer_class = PasswordResetRequestSerializer
 
@@ -169,12 +149,12 @@ class PasswordResetRequestView(APIView):
         try:
             user = User.objects.get(email__iexact=email)
             if user.is_active and user.email_verified:
-                # Generate token and uid
                 uid = urlsafe_base64_encode(force_bytes(user.pk))
                 token = default_token_generator.make_token(user)
+                print(uid, token)  # For debugging purposes
                 reset_link = f"http://127.0.0.1:8000/api/auth/password-reset-confirm/{uid}/{token}/"
 
-                html_content = render_to_string('password_reset.html', {  # Assume you have this template
+                html_content = render_to_string('password_reset.html', {
                     'full_name': user.full_name,
                     'reset_link': reset_link,
                     'year': timezone.now().year,
@@ -189,9 +169,8 @@ class PasswordResetRequestView(APIView):
                     to=[user.email],
                 )
                 email_obj.attach_alternative(html_content, "text/html")
-                EmailThread(email_obj).start()  # Send asynchronously
+                EmailThread(email_obj).start()
 
-            # Always return success message for security (don't reveal if email exists)
             return Response(
                 {"message": "If an account exists with this email, a password reset link has been sent."},
                 status=status.HTTP_200_OK
@@ -202,11 +181,7 @@ class PasswordResetRequestView(APIView):
                 status=status.HTTP_200_OK
             )
 
-
 class PasswordResetView(APIView):
-    """
-    Confirm password reset using uidb64 + token and set new password
-    """
     permission_classes = [AllowAny]
     serializer_class = PasswordResetSerializer
 
@@ -228,23 +203,12 @@ class PasswordResetView(APIView):
         )
     
 class ActiveDevicesListView(generics.ListAPIView):
-
     permission_classes = [IsAuthenticated]
     serializer_class = UserDeviceSerializer
 
     def get_queryset(self):
-        # Only show devices of the current user, ordered by most recent
         return UserDevice.objects.filter(user=self.request.user).order_by('-last_login')
     
-# auth_api/views.py
-
-from rest_framework import status
-from rest_framework.response import Response
-from rest_framework.views import APIView
-from rest_framework.permissions import IsAuthenticated
-from .models import UserDevice
-from .utils import blacklist_device_tokens
-
 class LogoutSpecificDeviceView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -257,7 +221,6 @@ class LogoutSpecificDeviceView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
-        # Optional: Block if trying to logout current device
         current_ua = request.META.get('HTTP_USER_AGENT', '')
         current_ip = request.META.get('REMOTE_ADDR', None)
         if device.user_agent == current_ua and device.ip_address == current_ip:
@@ -266,12 +229,136 @@ class LogoutSpecificDeviceView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # Blacklist related tokens
         blacklisted_count = blacklist_device_tokens(device)
 
-        # Delete the device record (clean up)
         device.delete()
 
         return Response({
             "detail": f"Successfully logged out from that device. {blacklisted_count} token(s) blacklisted."
         }, status=status.HTTP_200_OK)
+
+class ProfileView(generics.RetrieveUpdateAPIView):
+    permission_classes = [IsAuthenticated]
+
+    def get_object(self):
+        return self.request.user
+
+    def get_serializer_class(self):
+        if self.request.method == 'PATCH':
+            return ProfileUpdateSerializer
+        return ProfileSerializer
+
+class VerifyNewEmailView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, uidb64, token, *args, **kwargs):
+        try:
+            uid = force_str(urlsafe_base64_decode(uidb64))
+            user = User.objects.get(pk=uid)
+        except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+            return Response(
+                {"detail": "Invalid or malformed verification link."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if default_token_generator.check_token(user, token):
+            if user.pending_email:
+                user.email = user.pending_email
+                user.pending_email = None
+                user.email_verified = True
+                user.last_email_changed = timezone.now()
+                user.save()
+                return Response(
+                    {"message": "Email changed successfully!"},
+                    status=status.HTTP_200_OK,
+                )
+            else:
+                return Response(
+                    {"detail": "No pending email change."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        return Response(
+            {"detail": "Invalid or expired verification token."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+class GoogleLoginView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request, *args, **kwargs):
+        serializer = GoogleLoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        code = serializer.validated_data['code']
+
+        token_url = 'https://oauth2.googleapis.com/token'
+        data = {
+            'code': code,
+            'client_id': os.getenv('GOOGLE_CLIENT_ID'),
+            'client_secret': os.getenv('GOOGLE_CLIENT_SECRET'),
+            'redirect_uri': 'http://127.0.0.1:8000/',  # Adjust to your actual redirect URI
+            'grant_type': 'authorization_code'
+        }
+        response = requests.post(token_url, data=data)
+        if response.status_code != 200:
+            return Response({"detail": "Invalid code."}, status=status.HTTP_400_BAD_REQUEST)
+
+        tokens = response.json()
+        access_token = tokens['access_token']
+
+        userinfo_url = 'https://www.googleapis.com/oauth2/v1/userinfo'
+        headers = {'Authorization': f'Bearer {access_token}'}
+        user_response = requests.get(userinfo_url, headers=headers)
+        user_data = user_response.json()
+
+        email = user_data['email']
+        full_name = user_data.get('name', '')
+        profile_pic = user_data.get('picture', None)
+
+        try:
+            user = User.objects.get(email=email)
+            if not user.email_verified:
+                user.email_verified = True
+                user.is_active = True
+                user.save()
+        except User.DoesNotExist:
+            username = email.split('@')[0]
+            original_username = username
+            count = 1
+            while User.objects.filter(username=username).exists():
+                username = f"{original_username}{count}"
+                count += 1
+            user = User.objects.create(
+                email=email,
+                username=username,
+                full_name=full_name,
+                email_verified=True,
+                is_active=True,
+                role='user'
+            )
+            if profile_pic:
+                response = urllib.request.urlopen(profile_pic)
+                user.profile_image.save(f"{user.username}.jpg", ContentFile(response.read()))
+                user.save()
+
+        refresh = RefreshToken.for_user(user)
+        return Response({
+            'refresh': str(refresh),
+            'access': str(refresh.access_token),
+            'user': {
+                "id": user.id,
+                "email": user.email,
+                "username": user.username,
+                "full_name": user.full_name,
+                "role": user.role,
+            }
+        })
+    
+    # auth_api/views.py
+
+class ProfileCompletionView(generics.RetrieveAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = ProfileCompletionSerializer
+
+    def get_object(self):
+        return self.request.user

@@ -1,4 +1,4 @@
-# auth_api/serializers.py (Updated SignUpSerializer)
+# auth_api/serializers.py (updated)
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from django.contrib.auth import get_user_model
@@ -9,13 +9,14 @@ from django.utils.encoding import force_bytes, force_str
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.utils import timezone
+from datetime import timedelta
 import re
-from .models import UserDevice
+from .models import UserDevice, User
 from dotenv import load_dotenv
 import os
 load_dotenv()  
 
-from .utils import EmailThread, is_likely_valid_email  # Import for async and email validation
+from .utils import EmailThread, is_likely_valid_email
 
 User = get_user_model()
 
@@ -39,18 +40,19 @@ class SignUpSerializer(serializers.ModelSerializer):
             'email', 'username', 'full_name', 'password', 'password2',
             'phone_number', 'city', 'diet_type',
             'age', 'weight_kg', 'height_cm'
-            # Removed 'role' from fields → it will be set to default 'user'
         ]
         extra_kwargs = {
-            'city': {'required': True, 'allow_blank': False},
+            'city': {'required': False, 'allow_blank': True},
             'full_name': {'required': True, 'allow_blank': False},
             'email': {'required': True},
             'username': {'required': True},
+            'phone_number': {'required': False},
+            'diet_type': {'required': False},
+            'age': {'required': False},
+            'weight_kg': {'required': False},
+            'height_cm': {'required': False},
         }
 
-    # ────────────────────────────────────────────────
-    # Field-level validations (unchanged)
-    # ────────────────────────────────────────────────
     def validate_email(self, value):
         value = value.strip().lower()
         if not is_likely_valid_email(value):
@@ -88,9 +90,10 @@ class SignUpSerializer(serializers.ModelSerializer):
         return value
 
     def validate_city(self, value):
-        value = value.strip()
-        if len(value) < 2:
-            raise serializers.ValidationError("City name must be at least 2 characters.")
+        if value:
+            value = value.strip()
+            if len(value) < 2:
+                raise serializers.ValidationError("City name must be at least 2 characters.")
         return value
 
     def validate_age(self, value):
@@ -115,41 +118,26 @@ class SignUpSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(f"Diet type must be one of: {', '.join(valid_diets)}")
         return value
 
-    # ────────────────────────────────────────────────
-    # Object-level validation
-    # ────────────────────────────────────────────────
     def validate(self, attrs):
         if attrs['password'] != attrs['password2']:
             raise serializers.ValidationError({"password": "Passwords do not match."})
         return attrs
 
-    # ────────────────────────────────────────────────
-    # Custom create
-    # ────────────────────────────────────────────────
     def create(self, validated_data):
-        # Remove fields that should not go to the model
         password = validated_data.pop('password')
-        validated_data.pop('password2', None)  # safe pop
+        validated_data.pop('password2', None)
 
-        # Set default role to 'user' (since not provided in frontend)
         validated_data['role'] = 'user'
 
-        # Create user instance (without password)
         user = User(**validated_data)
 
-        # Set password properly (hashing)
         user.set_password(password)
 
-        # Email verification flags
         user.is_active = False
         user.email_verified = False
 
-        # Save once
         user.save()
 
-        # ────────────────────────────────────────────────
-        # Send verification email asynchronously
-        # ────────────────────────────────────────────────
         uid = urlsafe_base64_encode(force_bytes(user.pk))
         token = default_token_generator.make_token(user)
         verification_link = f"http://127.0.0.1:8000/api/auth/verify-email/{uid}/{token}/"
@@ -262,12 +250,177 @@ class UserDeviceSerializer(serializers.ModelSerializer):
         if not request:
             return False
         
-        # Simple way to detect "current" device
         current_ua = request.META.get('HTTP_USER_AGENT', '')
         current_ip = request.META.get('REMOTE_ADDR', None)
         
-        # You can make this more accurate later (e.g., compare fingerprint)
         return (
             obj.user_agent == current_ua and
             obj.ip_address == current_ip
         )
+
+class ProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = [
+            'id', 'email', 'username', 'full_name', 'phone_number', 'city', 'age',
+            'weight_kg', 'height_cm', 'diet_type', 'allergies', 'health_goal', 'profile_image', 'role'
+        ]
+        read_only_fields = ['id', 'role', 'email']  # email read only in profile get
+
+class ProfileUpdateSerializer(serializers.ModelSerializer):
+    email = serializers.EmailField(required=False)
+
+    class Meta:
+        model = User
+        fields = [
+            'email', 'username', 'full_name', 'phone_number', 'city', 'age',
+            'weight_kg', 'height_cm', 'diet_type', 'allergies', 'health_goal', 'profile_image'
+        ]
+
+    def validate_email(self, value):
+        if value:
+            value = value.strip().lower()
+            if not is_likely_valid_email(value):
+                raise serializers.ValidationError("Invalid email address or domain.")
+        return value
+
+    def validate_username(self, value):
+        if value and value != self.instance.username:
+            value = value.strip()
+            if not re.match(r'^[a-zA-Z0-9_]+$', value):
+                raise serializers.ValidationError("Username can only contain letters, numbers, and underscores.")
+            if len(value) < 3:
+                raise serializers.ValidationError("Username must be at least 3 characters.")
+            if User.objects.filter(username__iexact=value).exists():
+                raise serializers.ValidationError("This username is already taken.")
+        return value
+
+    def validate_phone_number(self, value):
+        if value and value != self.instance.phone_number:
+            value = value.strip()
+            if not re.match(r'^03\d{9}$', value):
+                raise serializers.ValidationError("Phone number must be 11 digits in format: 03xxxxxxxxx")
+            if User.objects.filter(phone_number=value).exists():
+                raise serializers.ValidationError("This phone number is already registered.")
+        return value
+
+    def validate(self, attrs):
+        if 'email' in attrs and attrs['email'] != self.instance.email:
+            if self.instance.last_email_changed and (timezone.now() - self.instance.last_email_changed) < timedelta(days=90):
+                raise serializers.ValidationError({"email": "You can change your email only after 90 days from the last change."})
+            if User.objects.filter(email__iexact=attrs['email']).exists():
+                raise serializers.ValidationError({"email": "This email is already registered."})
+        return attrs
+
+    def update(self, instance, validated_data):
+        new_email = validated_data.pop('email', None)
+        if new_email and new_email != instance.email:
+            instance.pending_email = new_email
+            instance.save()
+
+            uid = urlsafe_base64_encode(force_bytes(instance.pk))
+            token = default_token_generator.make_token(instance)
+            verification_link = f"http://127.0.0.1:8000/api/auth/verify-new-email/{uid}/{token}/"
+
+            html_content = render_to_string('email_change_verification.html', {
+                'full_name': instance.full_name,
+                'verification_link': verification_link,
+                'year': timezone.now().year,
+            })
+
+            text_content = "Please verify your new email address."
+
+            email_obj = EmailMultiAlternatives(
+                subject="Verify Your New Email - Chef App",
+                body=text_content,
+                from_email=os.getenv('DEFAULT_FROM_EMAIL'),
+                to=[new_email],
+            )
+            email_obj.attach_alternative(html_content, "text/html")
+            EmailThread(email_obj).start()
+
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        return instance
+
+class GoogleLoginSerializer(serializers.Serializer):
+    code = serializers.CharField(required=True)
+
+
+# Profile Completion Serializer
+class ProfileCompletionSerializer(serializers.ModelSerializer):
+    completion_percentage = serializers.SerializerMethodField()
+    is_profile_complete = serializers.SerializerMethodField()
+    has_profile_image = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = [
+            'completion_percentage',
+            'is_profile_complete',
+            'has_profile_image',
+            'email',           # always filled
+            'username',
+            'full_name',
+            'phone_number',
+            'city',
+            'age',
+            'weight_kg',
+            'height_cm',
+            'diet_type',
+            'allergies',
+            'health_goal',
+            'profile_image',
+        ]
+        read_only_fields = fields  # we don't allow updates here
+
+    def get_completion_percentage(self, obj):
+        """
+        Calculate profile completion % based on important fields
+        You can adjust weights or required fields as needed
+        """
+        required_fields = [
+            'full_name',
+            'city',
+            'age',
+            'weight_kg',
+            'height_cm',
+            'diet_type',
+        ]
+
+        optional_but_nice = [
+            'phone_number',
+            'allergies',
+            'health_goal',
+            'profile_image',
+        ]
+
+        total_points = len(required_fields) * 2 + len(optional_but_nice)  # required = 2 pts, optional = 1 pt
+        points = 0
+
+        for field in required_fields:
+            value = getattr(obj, field)
+            if value is not None and value != "":
+                points += 2
+
+        for field in optional_but_nice:
+            value = getattr(obj, field)
+            if value is not None and value != "":
+                points += 1
+
+        if total_points == 0:
+            return 0
+
+        percentage = (points / total_points) * 100
+        return round(percentage, 1)
+
+    def get_is_profile_complete(self, obj):
+        required = ['full_name', 'city', 'age', 'weight_kg', 'height_cm', 'diet_type']
+        return all(
+            getattr(obj, field) is not None and getattr(obj, field) != ""
+            for field in required
+        )
+
+    def get_has_profile_image(self, obj):
+        return bool(obj.profile_image)

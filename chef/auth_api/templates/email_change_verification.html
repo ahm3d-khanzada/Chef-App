@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verify Your New Email - Chef App</title>
+    <!-- Outlook-specific fixes -->
+    <!--[if mso]>
+    <xml>
+        <o:OfficeDocumentSettings>
+            <o:AllowPNG/>
+            <o:PixelsPerInch>96</o:PixelsPerInch>
+        </o:OfficeDocumentSettings>
+    </xml>
+    <![endif]-->
+</head>
+<body style="margin:0; padding:20px 0; background-color:#0f0c29; font-family:Arial, Helvetica, sans-serif;">
+    
+    <!--[if mso]>
+    <center>
+    <table align="center" border="0" cellpadding="0" cellspacing="0" width="600">
+    <tr>
+    <td>
+    <![endif]-->
+    
+    <!-- Main Container -->
+    <table width="100%" border="0" cellspacing="0" cellpadding="0" align="center" style="max-width:600px; margin:0 auto; background-color:#ffffff; border-radius:0; box-shadow:0 0 20px rgba(0,0,0,0.3);">
+        <!-- HEADER WITH CHEF CAP IMAGE -->
+        <tr>
+            <td align="center" style="background: linear-gradient(135deg, #24243e, #302b63, #0f0c29); padding:40px 20px; position:relative;">
+                <!-- Chef Cap Image Container -->
+                <table border="0" cellspacing="0" cellpadding="0" style="position:absolute; top:20px; right:30px;">
+                    <tr>
+                        <td>
+                            <img src="https://img.icons8.com/color/96/000000/chef-hat.png" alt="Chef Cap" width="48" height="48" style="display:block; border:0;">
+                        </td>
+                    </tr>
+                </table>
+                
+                <!-- Logo -->
+                <table border="0" cellspacing="0" cellpadding="0" style="margin-bottom:15px;">
+                    <tr>
+                        <td align="center">
+                            <span style="font-size:32px; font-weight:bold; color:#FFD700; font-family:'Georgia', 'Times New Roman', serif; display:block;">
+                                Chef App
+                            </span>
+                        </td>
+                    </tr>
+                </table>
+                
+                <!-- Title -->
+                <table border="0" cellspacing="0" cellpadding="0">
+                    <tr>
+                        <td align="center">
+                            <h1 style="margin:0; font-size:28px; color:#ffffff; font-family:'Georgia', 'Times New Roman', serif; font-weight:bold;">
+                                Verify Your New Email
+                            </h1>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+        
+        <!-- CONTENT SECTION -->
+        <tr>
+            <td style="padding:50px 40px;">
+                <!-- Greeting -->
+                <table border="0" cellspacing="0" cellpadding="0" width="100%">
+                    <tr>
+                        <td style="padding-bottom:20px;">
+                            <p style="margin:0; font-size:24px; color:#24243e; font-weight:bold; font-family:'Georgia', 'Times New Roman', serif;">
+                                Hello {{ full_name }},
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+                
+                <!-- Message -->
+                <table border="0" cellspacing="0" cellpadding="0" width="100%">
+                    <tr>
+                        <td style="padding-bottom:30px;">
+                            <p style="margin:0; font-size:16px; color:#555555; line-height:1.6; font-family:Arial, Helvetica, sans-serif;">
+                                You recently requested to change your email address on <strong>Chef App</strong>.
+                            </p>
+                            <p style="margin:20px 0 0 0; font-size:16px; color:#555555; line-height:1.6; font-family:Arial, Helvetica, sans-serif;">
+                                To complete this change and continue using your account with the new email, please verify it by clicking the button below.
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+                
+                <!-- VERIFICATION BUTTON -->
+                <table border="0" cellspacing="0" cellpadding="0" width="100%">
+                    <tr>
+                        <td align="center" style="padding:30px 0;">
+                            <a href="{{ verification_link }}" target="_blank" rel="noopener" 
+                               style="display:inline-block; background: linear-gradient(135deg, #FFD700, #ffaa00); color:#24243e; font-family:Arial, Helvetica, sans-serif; font-size:18px; font-weight:bold; text-decoration:none; padding:16px 48px; border-radius:50px; box-shadow:0 4px 15px rgba(255,215,0,0.4);">
+                                Verify New Email
+                            </a>
+                        </td>
+                    </tr>
+                </table>
+                
+                <!-- Security Notice -->
+                <table border="0" cellspacing="0" cellpadding="0" width="100%">
+                    <tr>
+                        <td style="padding:20px 0; background-color:#f8f9fa; border-radius:8px; text-align:center;">
+                            <p style="margin:0; font-size:15px; color:#444444; line-height:1.5;">
+                                If you did <strong>not</strong> request this email change, please ignore this message or contact support immediately.
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+                
+                <!-- Expiry Notice -->
+                <table border="0" cellspacing="0" cellpadding="0" width="100%">
+                    <tr>
+                        <td align="center" style="padding:25px 0;">
+                            <p style="margin:0; color:#d32f2f; font-weight:bold; font-size:16px; text-align:center; background-color:#ffeaea; padding:12px 20px; border-left:4px solid #d32f2f; border-radius:4px;">
+                                ⚠️ This verification link expires in 24 hours
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+                
+                <!-- AI Nutritionist Badge -->
+                <table border="0" cellspacing="0" cellpadding="0" align="center" style="margin:40px auto 30px auto;">
+                    <tr>
+                        <td align="center">
+                            <img src="https://img.icons8.com/color/48/000000/stethoscope.png" alt="AI Nutritionist" width="32" height="32" style="display:block; margin:0 auto 10px auto;">
+                            <p style="margin:0; color:#302b63; font-size:14px; font-weight:bold;">
+                                AI-Powered Nutrition Guidance
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+                
+                <!-- Note -->
+                <table border="0" cellspacing="0" cellpadding="0" width="100%">
+                    <tr>
+                        <td style="padding-top:40px; border-top:2px dashed #dddddd;">
+                            <p style="margin:0; color:#666666; font-size:14px; font-style:italic; text-align:center; line-height:1.5;">
+                                If you did not initiate this email change, please disregard this email or contact support.<br>
+                                We're here to help!
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+        
+        <!-- FOOTER -->
+        <tr>
+            <td style="background-color:#f8f9fa; padding:30px 40px; border-top:1px solid #eeeeee;">
+                <table border="0" cellspacing="0" cellpadding="0" width="100%">
+                    <tr>
+                        <td align="center">
+                            <!-- Pakistan Flag Image -->
+                            <table border="0" cellspacing="0" cellpadding="0" style="margin-bottom:15px;">
+                                <tr>
+                                    <td>
+                                        <img src="https://img.icons8.com/color/48/000000/pakistan.png" alt="Pakistan" width="32" height="32" style="display:block; border:0; margin:0 auto;">
+                                    </td>
+                                </tr>
+                            </table>
+                            
+                            <!-- Footer Text -->
+                            <p style="margin:0 0 10px 0; font-size:13px; color:#666666; line-height:1.5;">
+                                © {{ year }} Chef App - AI Nutritionist & Recipe Platform
+                            </p>
+                            <p style="margin:0; font-size:13px; color:#666666; line-height:1.5;">
+                                Made with <span style="color:#e91e63;">❤️</span> for food lovers in Pakistan
+                            </p>
+                            
+                            <!-- Address/Contact -->
+                            <p style="margin:20px 0 0 0; font-size:12px; color:#888888;">
+                                Karachi, Pakistan | support@chefapp.com
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+    
+    <!--[if mso]>
+    </td>
+    </tr>
+    </table>
+    </center>
+    <![endif]-->
+    
+    <!-- Hidden preheader text -->
+    <div style="display:none; font-size:1px; color:#ffffff; line-height:1px; max-height:0px; max-width:0px; opacity:0; overflow:hidden;">
+        Verify your new email address for Chef App to continue enjoying personalized nutrition guidance.
+    </div>
+    
+</body>
+</html>

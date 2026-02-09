@@ -1,3 +1,4 @@
+# auth_api/models.py (updated)
 from django.db import models
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.core.validators import RegexValidator
@@ -39,7 +40,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         help_text="Unique Pakistani mobile number"
     )
     
-    city = models.CharField(max_length=100)
+    city = models.CharField(max_length=100, blank=True, null=True)
 
     age = models.PositiveIntegerField(blank=True, null=True)
     weight_kg = models.FloatField(blank=True, null=True)
@@ -60,16 +61,20 @@ class User(AbstractBaseUser, PermissionsMixin):
         ]
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default="user")
 
-    is_active = models.BooleanField(default=False)  # Changed: inactive until email verified
-    email_verified = models.BooleanField(default=False)  # New field
+    is_active = models.BooleanField(default=False)  # inactive until email verified
+    email_verified = models.BooleanField(default=False)
     is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    profile_image = models.ImageField(upload_to='profiles/', blank=True, null=True)
+    last_email_changed = models.DateTimeField(null=True, blank=True)
+    pending_email = models.EmailField(blank=True, null=True)
+
     objects = UserManager()
 
     USERNAME_FIELD = "email"
-    REQUIRED_FIELDS = ["username", "full_name", "city"]
+    REQUIRED_FIELDS = ["username", "full_name"]
 
     def __str__(self):
         return f"{self.full_name} ({self.email})"
@@ -78,7 +83,6 @@ class User(AbstractBaseUser, PermissionsMixin):
         verbose_name = "User"
         verbose_name_plural = "Users"
         ordering = ['-date_joined']
-
 
 class UserDevice(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='devices')
